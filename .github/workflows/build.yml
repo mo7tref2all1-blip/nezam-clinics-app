@@ -53,12 +53,17 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab "out/nezam-clinics-v${VNAME}-${VCODE}.aab"
 
       # من غير مفتاح: نسخة تجربة بس (ماينفعش تتحدث فوق بعض)
-      - name: Build debug APK (no signing key yet)
+      - name: Build debug + unsigned release (no signing key yet)
         if: env.HAS_SIGNING != 'true'
         run: |
-          ./gradlew assembleDebug --no-daemon
-          mkdir -p out
+          ./gradlew assembleDebug assembleRelease --no-daemon
+          mkdir -p out/unsigned
           cp app/build/outputs/apk/debug/app-debug.apk "out/nezam-clinics-debug-v${VNAME}-${VCODE}.apk"
+          # نسخة release غير موقّعة + أداة apksigner الرسمية، عشان تتوقّع بالمفتاح بره GitHub
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "out/unsigned/nezam-clinics-v${VNAME}-${VCODE}-unsigned.apk"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          cp "$BT/lib/apksigner.jar" out/unsigned/
+          echo "$(basename $BT)" > out/unsigned/build-tools-version.txt
 
       - uses: actions/upload-artifact@v4
         with:
