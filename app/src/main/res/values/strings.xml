@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">نظام العيادات</string>
+    <string name="choose_file">اختار ملف</string>
+    <string name="downloading">جاري التحميل…</string>
+    <string name="download_failed">تعذر تحميل الملف</string>
+    <string name="press_back_again">اضغط رجوع مرة تانية للخروج</string>
+    <string name="no_app">مفيش تطبيق على الموبايل يفتح الرابط ده</string>
+</resources>

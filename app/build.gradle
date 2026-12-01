@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---- غيّر الإعدادات دي بس لو احتجت ----
+def APP_URL = "https://clinics.nezam.online/"
+// ---------------------------------------
+
+android {
+    namespace 'online.nezam.clinics'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "online.nezam.clinics"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+        buildConfigField "String", "APP_URL", "\"${APP_URL}\""
+    }
+
+    // توقيع نسخة الرفع على جوجل بلاي — بيتقرا من متغيرات البيئة (أسرار GitHub) أو keystore.properties
+    def ksFile = rootProject.file("keystore.properties")
+    def ks = new Properties()
+    if (ksFile.exists()) ks.load(new FileInputStream(ksFile))
+    def storePath = System.getenv("SIGNING_STORE_FILE") ?: ks.getProperty("storeFile")
+    signingConfigs {
+        release {
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword System.getenv("SIGNING_STORE_PASSWORD") ?: ks.getProperty("storePassword")
+                keyAlias System.getenv("SIGNING_KEY_ALIAS") ?: ks.getProperty("keyAlias")
+                keyPassword System.getenv("SIGNING_KEY_PASSWORD") ?: ks.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (storePath) signingConfig signingConfigs.release
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+}

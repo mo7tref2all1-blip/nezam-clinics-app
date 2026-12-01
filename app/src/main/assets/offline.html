@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لا يوجد اتصال</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4F7F7;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#0f2a28;text-align:center}
+  .box{padding:32px 24px;max-width:340px}
+  .mark{width:84px;height:84px;margin:0 auto 22px;border-radius:24px;background:linear-gradient(135deg,#2DD4BF,#0F766E);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px rgba(15,118,110,.25)}
+  h1{font-size:21px;margin:0 0 10px}
+  p{color:#5b6b6a;line-height:1.8;margin:0 0 24px;font-size:15px}
+  button{background:#0F766E;color:#fff;border:0;border-radius:12px;padding:13px 34px;font-size:16px;font-weight:700;font-family:inherit}
+  button:active{background:#0b5e57}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="mark"><svg width="42" height="42" viewBox="0 0 48 48"><path d="M20 12h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#fff"/></svg></div>
+    <h1>مفيش اتصال بالإنترنت</h1>
+    <p>اتأكد إن الواي فاي أو الداتا شغالة، وبعدين جرّب تاني.</p>
+    <button onclick="NezamApp.retry()">إعادة المحاولة</button>
+  </div>
+  <script>
+    window.addEventListener('online', function(){ NezamApp.retry(); });
+  </script>
+</body>
+</html>
