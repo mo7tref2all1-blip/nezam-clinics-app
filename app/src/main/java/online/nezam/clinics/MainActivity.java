@@ -39,6 +39,11 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -56,6 +61,8 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = BuildConfig.APP_URL;
     private static final String APP_HOST = Uri.parse(APP_URL).getHost();
+    /** The app always opens on the login screen (an already signed-in user is sent straight to the dashboard). */
+    private static final String START_URL = APP_URL + "index.php?p=login";
     private static final String OFFLINE_URL = "file:///android_asset/offline.html";
 
     /** Hosts always opened outside the app (WhatsApp, social, stores, maps). */
@@ -75,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
     private String lastFailedUrl;
     private long lastBackPress;
     private WebChromeClient.FileChooserParams pendingChooserParams;
+    private Updater updater;
 
     private final ActivityResultLauncher<Intent> fileChooser =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -106,6 +114,7 @@ public class MainActivity extends AppCompatActivity {
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        applyWindowInsets();
 
         web = findViewById(R.id.web);
         swipe = findViewById(R.id.swipe);
@@ -163,8 +172,35 @@ public class MainActivity extends AppCompatActivity {
             web.restoreState(savedInstanceState);
         } else {
             Uri deep = getIntent() != null ? getIntent().getData() : null;
-            web.loadUrl(deep != null && isAppHost(deep) ? deep.toString() : APP_URL);
+            web.loadUrl(deep != null && isAppHost(deep) ? deep.toString() : START_URL);
         }
+
+        updater = new Updater(this);
+        updater.check(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (updater != null) updater.onResume();
+    }
+
+    /**
+     * Android 15 draws apps edge-to-edge (behind the status / navigation bars).
+     * Keep the page inside the safe area on every version: pad the root by the system bars, display cutout and keyboard.
+     */
+    private void applyWindowInsets() {
+        View root = findViewById(R.id.root);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), root);
+        bars.setAppearanceLightStatusBars(false);     // white icons on the teal bar
+        bars.setAppearanceLightNavigationBars(false);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            v.setPadding(sys.left, sys.top, sys.right, Math.max(sys.bottom, ime.bottom));
+            return WindowInsetsCompat.CONSUMED;
+        });
     }
 
     @Override
@@ -381,7 +417,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void retry() {
-            new Handler(Looper.getMainLooper()).post(() -> web.loadUrl(lastFailedUrl != null ? lastFailedUrl : APP_URL));
+            new Handler(Looper.getMainLooper()).post(() -> web.loadUrl(lastFailedUrl != null ? lastFailedUrl : START_URL));
         }
 
         @JavascriptInterface

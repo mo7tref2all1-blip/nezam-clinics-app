@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      HAS_SIGNING: ${{ secrets.SIGNING != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -26,43 +26,50 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      # نسخة تجربة (APK) — تتسطب على أي موبايل علطول
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Read app version
+        run: |
+          echo "VNAME=$(grep -oP 'versionName "\K[^"]+' app/build.gradle)" >> $GITHUB_ENV
+          echo "VCODE=$(grep -oP 'versionCode \K[0-9]+' app/build.gradle)" >> $GITHUB_ENV
+
+      # مفتاح التوقيع الثابت: سر واحد اسمه SIGNING (ملف المفتاح + كلمات السر)
+      - name: Unpack signing key
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          mkdir -p $RUNNER_TEMP/sign
+          echo "${{ secrets.SIGNING }}" | base64 -d | tar -xz -C $RUNNER_TEMP/sign
+          P=$RUNNER_TEMP/sign/keystore.properties
+          echo "::add-mask::$(grep storePassword $P | cut -d= -f2-)"
+          echo "SIGNING_STORE_FILE=$RUNNER_TEMP/sign/release.jks" >> $GITHUB_ENV
+          echo "SIGNING_STORE_PASSWORD=$(grep storePassword $P | cut -d= -f2-)" >> $GITHUB_ENV
+          echo "SIGNING_KEY_ALIAS=$(grep keyAlias $P | cut -d= -f2-)" >> $GITHUB_ENV
+          echo "SIGNING_KEY_PASSWORD=$(grep keyPassword $P | cut -d= -f2-)" >> $GITHUB_ENV
+
+      - name: Build signed release (APK + AAB)
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/nezam-clinics-v${VNAME}-${VCODE}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "out/nezam-clinics-v${VNAME}-${VCODE}.aab"
+
+      # من غير مفتاح: نسخة تجربة بس (ماينفعش تتحدث فوق بعض)
+      - name: Build debug APK (no signing key yet)
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/nezam-clinics-debug-v${VNAME}-${VCODE}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nezam-clinics-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: nezam-clinics-v${{ env.VNAME }}-${{ env.VCODE }}
+          path: out/*
 
-      # نسخة من الـ APK على فرع builds عشان تتنزل بسهولة
-      - name: Publish APK to the builds branch
+      - name: Publish to the builds branch
         run: |
-          mkdir -p /tmp/out && cp app/build/outputs/apk/debug/app-debug.apk /tmp/out/nezam-clinics.apk
-          cd /tmp/out
+          cd out
+          printf '{"versionName":"%s","versionCode":%s,"signed":%s,"commit":"%s"}\n' "$VNAME" "$VCODE" "$HAS_SIGNING" "${GITHUB_SHA::7}" > version.json
           git init -q -b builds
           git config user.name "github-actions" && git config user.email "actions@github.com"
-          git add nezam-clinics.apk && git commit -qm "APK from ${GITHUB_SHA::7}"
+          git add -A && git commit -qm "v${VNAME} (${VCODE}) from ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" builds
-
-      # نسخة جوجل بلاي (AAB + APK موقّعين) — بتشتغل بس لو ضفت أسرار التوقيع في GitHub
-      - name: Decode keystore
-        if: env.HAS_KEYSTORE == 'true'
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/release.jks
-
-      - name: Build signed release
-        if: env.HAS_KEYSTORE == 'true'
-        env:
-          SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
-          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew bundleRelease assembleRelease --no-daemon
-
-      - uses: actions/upload-artifact@v4
-        if: env.HAS_KEYSTORE == 'true'
-        with:
-          name: nezam-clinics-release
-          path: |
-            app/build/outputs/bundle/release/*.aab
-            app/build/outputs/apk/release/*.apk
